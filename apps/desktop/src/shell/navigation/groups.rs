@@ -308,6 +308,11 @@ fn surface_active(s: &App) -> bool {
     matches!(s.nav_surface(), NavSurface::NewNavSessions | NavSurface::NewNavTabs)
 }
 
+/// Steps the inline rename once a frame: while arming it asks for focus until the field has it;
+/// while editing it commits when the field loses focus, and ends when the group or the New
+/// navigation surface is gone. Settings open in the main panel leaves the rename alone, as both
+/// official fields do (`GroupNameField` in `packages/app/src/shell/navigation/list.tsx` and
+/// `tabs.tsx`, each committing on blur).
 pub(crate) fn poll_rename(s: &mut App, tx: &mut Tx) -> bool {
     let action = {
         let store = &s.kernel.slots.untracked(&super::NEW_NAV).groups;
@@ -315,7 +320,7 @@ pub(crate) fn poll_rename(s: &mut App, tx: &mut Tx) -> bool {
             Rename::Idle => return false,
             Rename::Arming { group, field } => {
                 let exists = store.doc.groups.iter().any(|g| g.id == *group);
-                if !exists || s.settings_open() || !surface_active(s) {
+                if !exists || !surface_active(s) {
                     Some(RenamePoll::Cancel)
                 } else {
                     Some(RenamePoll::Focus(field.focused))
@@ -325,7 +330,7 @@ pub(crate) fn poll_rename(s: &mut App, tx: &mut Tx) -> bool {
                 let exists = store.doc.groups.iter().any(|g| g.id == *group);
                 if !exists {
                     Some(RenamePoll::Cancel)
-                } else if !field.focused || s.settings_open() || !surface_active(s) {
+                } else if !field.focused || !surface_active(s) {
                     Some(RenamePoll::Commit)
                 } else {
                     None
